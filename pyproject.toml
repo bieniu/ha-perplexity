@@ -10,7 +10,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "gazetteer-matcher",
-    "hassil",
+    "hassil==3.13.1",
     "homeassistant",
     "home-assistant-intents",
     "prek==0.5.12",
