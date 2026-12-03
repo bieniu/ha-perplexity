@@ -14,6 +14,7 @@ updates:
     cooldown:
       exclude:
         - "pytest-homeassistant"
+        - "hassil"
     groups:
       runtime:
         patterns:
@@ -21,6 +22,7 @@ updates:
       hass:
         patterns:
           - "pytest-homeassistant"
+          - "hassil"
       test:
         patterns:
           - "pytest"
