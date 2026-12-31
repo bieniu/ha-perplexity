@@ -100,13 +100,14 @@
                 "init": {
                     "data": {
                         "include_home_location": "Include home location",
-                        "llm_hass_api": "Control Home Assistant",
+                        "llm_hass_api": "AI tools",
                         "model": "Preset",
                         "prompt": "Instructions",
                         "reasoning_effort": "Reasoning effort"
                     },
                     "data_description": {
                         "include_home_location": "Allows to provide LLM with information about your home's location",
+                        "llm_hass_api": "**Device control** only accesses the entities you expose to voice assistants. **Home Assistant** accesses everything and only works for administrators, not voice assistant devices.",
                         "model": "The Perplexity preset to use for the conversation agent. See what each preset does at {presets_url}",
                         "prompt": "Instruct how the LLM should respond. This can be a template.",
                         "reasoning_effort": "Controls how much effort the model spends on reasoning. Leave empty to use the preset default"
