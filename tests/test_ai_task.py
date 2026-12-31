@@ -26,7 +26,7 @@ from custom_components.perplexity.const import (
     WEB_SEARCH_ADDITIONAL_INSTRUCTION,
 )
 
-from .conftest import create_mock_stream
+from .conftest import create_mock_stream, message_item, output_item_events
 
 
 async def test_ai_task_generate_data_without_structure(
@@ -242,15 +242,40 @@ async def test_ai_task_no_assistant_response(
     mock_setup_entry: MockConfigEntry,
     mock_perplexity_client: MagicMock,
 ) -> None:
-    """Test AI task raises when the stream contains no text."""
+    """Test AI task raises when the stream contains no output."""
+    mock_perplexity_client.responses.create = AsyncMock(
+        return_value=create_mock_stream()
+    )
 
-    async def _empty_stream() -> AsyncGenerator[MagicMock]:
-        yield MagicMock(type="response.created")
-        yield MagicMock(
-            type="response.completed", response=MagicMock(status="completed")
+    with pytest.raises(
+        HomeAssistantError,
+        match="Perplexity did not return a response",
+    ):
+        await ai_task.async_generate_data(
+            hass,
+            task_name="Test task",
+            entity_id="ai_task.fast",
+            instructions="Test instructions",
         )
 
-    mock_perplexity_client.responses.create = AsyncMock(return_value=_empty_stream())
+
+async def test_ai_task_empty_message(
+    hass: HomeAssistant,
+    mock_setup_entry: MockConfigEntry,
+    mock_perplexity_client: MagicMock,
+) -> None:
+    """Test AI task raises when the final message has no text."""
+
+    async def _empty_message_stream() -> AsyncGenerator[Any]:
+        yield output_item_events(message_item())[0]
+        yield MagicMock(
+            type="response.completed",
+            response=MagicMock(status="completed", usage=None),
+        )
+
+    mock_perplexity_client.responses.create = AsyncMock(
+        return_value=_empty_message_stream()
+    )
 
     with pytest.raises(
         HomeAssistantError,
