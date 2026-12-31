@@ -48,19 +48,51 @@ async def _start_reconfigure(
     return await entry.start_reconfigure_flow(hass)
 
 
-@pytest.mark.parametrize(
-    ("start", "step_id", "result_type", "reason"),
-    [
-        (_start_user, "user", FlowResultType.CREATE_ENTRY, None),
-        (_start_reauth, "reauth_confirm", FlowResultType.ABORT, "reauth_successful"),
-        (
-            _start_reconfigure,
-            "reconfigure",
-            FlowResultType.ABORT,
-            "reconfigure_successful",
-        ),
-    ],
-)
+NEW_ENTRY_DATA = {CONF_API_KEY: "new_api_key"}
+
+FLOW_PARAMS = ("start", "step_id", "result_type", "reason", "entries_data")
+# The user flow adds a second entry, reauth and reconfigure update the existing one
+FLOWS = [
+    (
+        _start_user,
+        "user",
+        FlowResultType.CREATE_ENTRY,
+        None,
+        [{CONF_API_KEY: "test_api_key"}, NEW_ENTRY_DATA],
+    ),
+    (
+        _start_reauth,
+        "reauth_confirm",
+        FlowResultType.ABORT,
+        "reauth_successful",
+        [NEW_ENTRY_DATA],
+    ),
+    (
+        _start_reconfigure,
+        "reconfigure",
+        FlowResultType.ABORT,
+        "reconfigure_successful",
+        [NEW_ENTRY_DATA],
+    ),
+]
+
+
+def _assert_flow_finished(
+    hass: HomeAssistant,
+    result: ConfigFlowResult,
+    result_type: FlowResultType,
+    reason: str | None,
+    entries_data: list[dict[str, Any]],
+) -> None:
+    """Assert the flow finished and left the expected config entries."""
+    assert result["type"] is result_type
+    assert result.get("reason") == reason
+    entries = hass.config_entries.async_entries(DOMAIN)
+    assert [dict(entry.data) for entry in entries] == entries_data
+    assert {entry.title for entry in entries} == {"Perplexity"}
+
+
+@pytest.mark.parametrize(FLOW_PARAMS, FLOWS)
 async def test_flow_success(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
@@ -70,6 +102,7 @@ async def test_flow_success(
     step_id: str,
     result_type: FlowResultType,
     reason: str | None,
+    entries_data: list[dict[str, Any]],
 ) -> None:
     """Test successful user, reauth and reconfigure flows."""
     result = await start(hass, mock_config_entry)
@@ -78,12 +111,11 @@ async def test_flow_success(
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
-        user_input={CONF_API_KEY: "new_api_key"},
+        user_input=NEW_ENTRY_DATA,
     )
     await hass.async_block_till_done()
 
-    assert result["type"] is result_type
-    assert result.get("reason") == reason
+    _assert_flow_finished(hass, result, result_type, reason, entries_data)
     assert mock_perplexity_class.call_args.kwargs["default_headers"] == {
         "X-Pplx-Integration": "ha-perplexity"
     }
@@ -94,7 +126,7 @@ async def test_flow_success(
     )
 
 
-@pytest.mark.parametrize("start", [_start_user, _start_reauth, _start_reconfigure])
+@pytest.mark.parametrize(FLOW_PARAMS, FLOWS)
 @pytest.mark.parametrize(
     ("side_effect", "expected_error", "expected_logs"),
     [
@@ -117,23 +149,38 @@ async def test_flow_errors(
     mock_perplexity_client: MagicMock,
     caplog: pytest.LogCaptureFixture,
     start: Callable[[HomeAssistant, MockConfigEntry], Awaitable[ConfigFlowResult]],
+    step_id: str,
+    result_type: FlowResultType,
+    reason: str | None,
+    entries_data: list[dict[str, Any]],
     side_effect: Exception,
     expected_error: str,
     expected_logs: list[str],
 ) -> None:
-    """Test user, reauth and reconfigure flows surface API errors."""
+    """Test user, reauth and reconfigure flows recover from API errors."""
     result = await start(hass, mock_config_entry)
     mock_perplexity_client.responses.create.side_effect = side_effect
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
-        user_input={CONF_API_KEY: "new_api_key"},
+        user_input=NEW_ENTRY_DATA,
     )
 
     assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == step_id
     assert result["errors"] == {"base": expected_error}
     logger = f"custom_components.{DOMAIN}"
     assert [r.message for r in caplog.records if r.name == logger] == expected_logs
+
+    mock_perplexity_client.responses.create.side_effect = None
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input=NEW_ENTRY_DATA,
+    )
+    await hass.async_block_till_done()
+
+    _assert_flow_finished(hass, result, result_type, reason, entries_data)
 
 
 async def test_user_flow_already_configured(
