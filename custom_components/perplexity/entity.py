@@ -314,6 +314,8 @@ async def _transform_stream(
 ) -> AsyncGenerator[conversation.AssistantContentDeltaDict]:
     """Transform the Perplexity stream to delta content."""
     role_open = False
+    message_seen = False
+    produced = False
 
     # The SDK leaves an output item as a raw dict when its generated model does
     # not validate (a message streamed with `content: null`), so read via _field
@@ -324,12 +326,14 @@ async def _transform_stream(
                 # only the last one
                 yield {"role": "assistant"}
                 role_open = True
+                message_seen = True
         elif chunk.type == "response.output_text.delta":
             # The voice pipeline ignores text until a role has been announced
             if not role_open:
                 yield {"role": "assistant"}
                 role_open = True
             yield {"content": chunk.delta}
+            produced = True
         elif (
             chunk.type == "response.output_item.done"
             and _field(chunk.item, "type") == "function_call"
@@ -353,6 +357,16 @@ async def _transform_stream(
                 delta["native"] = {call_id: signature}
             yield delta
             role_open = False
+            produced = True
+
+    if produced:
+        return
+    # An empty turn adds nothing to the chat log, so the tool loop would resend
+    # the same request until the iteration limit
+    if not message_seen:
+        raise _error("no_assistant_response", entry_title)
+    # An explicit empty content is kept by HA as a silent response
+    yield {"content": ""}
 
 
 def _prepare_files_for_prompt(

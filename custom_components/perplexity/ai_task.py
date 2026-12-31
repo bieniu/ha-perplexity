@@ -122,13 +122,16 @@ class PerplexityAITaskEntity(
         await self._async_handle_chat_log(chat_log, task.name, task.structure)
 
         last_content = chat_log.content[-1]
-        if not isinstance(last_content, conversation.AssistantContent):
+        if (
+            not isinstance(last_content, conversation.AssistantContent)
+            or not last_content.content
+        ):
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="no_assistant_response",
             )
 
-        text = last_content.content or ""
+        text = last_content.content
 
         if not task.structure:
             return ai_task.GenDataTaskResult(

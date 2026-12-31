@@ -323,7 +323,10 @@ _TURN_ON_INPUT = llm.ToolInput(
             ],
             [{"role": "assistant"}, {"content": "Hi"}, {"content": "!"}],
         ),
-        ([_chunk("response.created"), _chunk("response.completed")], []),
+        (
+            [output_item_events(message_item())[0], _chunk("response.completed")],
+            [{"role": "assistant"}, {"content": ""}],
+        ),
         (
             [
                 output_item_events(message_item())[0],
@@ -426,6 +429,17 @@ async def test_transform_stream_dict_message_item() -> None:
     deltas = [d async for d in _transform_stream(stream, "Perplexity")]
 
     assert deltas == [{"role": "assistant"}, {"content": "Włączone."}]
+
+
+async def test_transform_stream_no_output() -> None:
+    """Test a stream without any output raises a translated error."""
+    stream = _as_stream([_chunk("response.created"), _chunk("response.completed")])
+
+    with pytest.raises(HomeAssistantError) as exc_info:
+        _ = [d async for d in _transform_stream(stream, "Perplexity")]
+
+    assert exc_info.value.translation_key == "no_assistant_response"
+    assert exc_info.value.translation_placeholders == {"entry": "Perplexity"}
 
 
 @pytest.mark.parametrize("arguments", ["{not json", "[]"])

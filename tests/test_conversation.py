@@ -340,6 +340,92 @@ async def test_conversation_tool_loop_limit(
     assert result.response.speech["plain"]["speech"] == "Unable to get response"
 
 
+async def _announced_empty_message_stream() -> AsyncGenerator[Any]:
+    """Stream a message item that never receives any text."""
+    yield MagicMock(type="response.created")
+    yield output_item_events(message_item())[0]
+    yield MagicMock(
+        type="response.completed", response=MagicMock(status="completed", usage=None)
+    )
+
+
+@pytest.mark.parametrize("tool_rounds", [0, 1])
+async def test_conversation_empty_message_is_silent_response(
+    hass: HomeAssistant,
+    mock_perplexity_client: MagicMock,
+    mock_setup_entry: MockConfigEntry,
+    tool_rounds: int,
+) -> None:
+    """Test an announced but empty message ends the turn without a retry."""
+    expose_light(hass)
+    sent_kwargs = _record_requests(
+        mock_perplexity_client,
+        [
+            create_mock_stream(
+                tool_calls=[
+                    function_call_item(
+                        "intent__HassTurnOn", TURN_ON_ARGUMENTS, call_id=f"call_{i}"
+                    )
+                ]
+            )
+            for i in range(tool_rounds)
+        ]
+        + [_announced_empty_message_stream()],
+    )
+
+    with (
+        async_get_chat_session(hass, context=Context()) as session,
+        async_get_chat_log(hass, session) as chat_log,
+    ):
+        result = await conversation.async_converse(
+            hass,
+            "Turn on the living room light",
+            session.conversation_id,
+            Context(),
+            agent_id=CONVERSATION_ENTITY_ID,
+        )
+
+    assert len(sent_kwargs) == tool_rounds + 1
+    assert result.response.response_type == intent.IntentResponseType.ACTION_DONE
+    assert result.response.speech["plain"]["speech"] == ""
+    last_content = chat_log.content[-1]
+    assert isinstance(last_content, conversation.AssistantContent)
+    assert last_content.content == ""
+
+
+@pytest.mark.parametrize("tool_rounds", [0, 1])
+async def test_conversation_no_output_is_error(
+    hass: HomeAssistant,
+    mock_perplexity_client: MagicMock,
+    mock_setup_entry: MockConfigEntry,
+    tool_rounds: int,
+) -> None:
+    """Test a completed response without any output fails without a retry."""
+    expose_light(hass)
+    sent_kwargs = _record_requests(
+        mock_perplexity_client,
+        [
+            create_mock_stream(
+                tool_calls=[
+                    function_call_item(
+                        "intent__HassTurnOn", TURN_ON_ARGUMENTS, call_id=f"call_{i}"
+                    )
+                ]
+            )
+            for i in range(tool_rounds)
+        ]
+        + [create_mock_stream()],
+    )
+
+    result = await _converse(hass, "Turn on the living room light")
+
+    assert len(sent_kwargs) == tool_rounds + 1
+    assert result.response.response_type == intent.IntentResponseType.ERROR
+    assert result.response.speech["plain"]["speech"] == (
+        "Perplexity did not return a response, try again"
+    )
+
+
 @pytest.mark.parametrize("arguments", ["{not json", "[1, 2]"])
 async def test_conversation_tool_call_invalid_arguments(
     hass: HomeAssistant,
