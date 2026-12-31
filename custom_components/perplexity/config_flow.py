@@ -165,8 +165,12 @@ class PerplexityConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             errors = await self._validate_input(user_input)
             if not errors:
-                return self.async_update_and_abort(
-                    entry, data_updates={CONF_API_KEY: user_input[CONF_API_KEY]}
+                data_updates = {CONF_API_KEY: user_input[CONF_API_KEY]}
+                # A failed setup never registered the update listener, so reload here
+                if entry.update_listeners:
+                    return self.async_update_and_abort(entry, data_updates=data_updates)
+                return self.async_update_reload_and_abort(
+                    entry, data_updates=data_updates
                 )
 
         return self.async_show_form(

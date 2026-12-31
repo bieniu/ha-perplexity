@@ -5,7 +5,11 @@ from typing import Any
 from unittest.mock import MagicMock, Mock
 
 import pytest
-from homeassistant.config_entries import SOURCE_USER, ConfigFlowResult
+from homeassistant.config_entries import (
+    SOURCE_USER,
+    ConfigEntryState,
+    ConfigFlowResult,
+)
 from homeassistant.const import CONF_API_KEY, CONF_LLM_HASS_API, CONF_MODEL, CONF_PROMPT
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -181,6 +185,65 @@ async def test_flow_errors(
     await hass.async_block_till_done()
 
     _assert_flow_finished(hass, result, result_type, reason, entries_data)
+
+
+RELOAD_FLOWS = [
+    (_start_reauth, "reauth_successful"),
+    (_start_reconfigure, "reconfigure_successful"),
+]
+
+
+@pytest.mark.parametrize(("start", "reason"), RELOAD_FLOWS)
+async def test_flow_reloads_entry_after_failed_setup(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_perplexity_client: MagicMock,
+    start: Callable[[HomeAssistant, MockConfigEntry], Awaitable[ConfigFlowResult]],
+    reason: str,
+) -> None:
+    """Test reauth and reconfigure reload an entry whose setup failed."""
+    mock_perplexity_client.responses.create.side_effect = AuthenticationError(
+        "Invalid API key", response=Mock(), body=None
+    )
+    assert not await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
+    mock_perplexity_client.responses.create.side_effect = None
+
+    result = await start(hass, mock_config_entry)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input=NEW_ENTRY_DATA
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == reason
+    assert mock_config_entry.data == NEW_ENTRY_DATA
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+
+
+@pytest.mark.parametrize(("start", "reason"), RELOAD_FLOWS)
+async def test_flow_reloads_loaded_entry_once(
+    hass: HomeAssistant,
+    mock_setup_entry: MockConfigEntry,
+    mock_perplexity_client: MagicMock,
+    start: Callable[[HomeAssistant, MockConfigEntry], Awaitable[ConfigFlowResult]],
+    reason: str,
+) -> None:
+    """Test reauth and reconfigure reload a loaded entry exactly once."""
+    # Only entry setup calls this, the flow validation does not
+    assert mock_perplexity_client.platform_headers.call_count == 1
+
+    result = await start(hass, mock_setup_entry)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input=NEW_ENTRY_DATA
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == reason
+    assert mock_setup_entry.data == NEW_ENTRY_DATA
+    assert mock_setup_entry.state is ConfigEntryState.LOADED
+    assert mock_perplexity_client.platform_headers.call_count == 2
 
 
 async def test_user_flow_already_configured(
