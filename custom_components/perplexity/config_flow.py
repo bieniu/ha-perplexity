@@ -28,6 +28,9 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
     SelectSelectorMode,
     TemplateSelector,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
 )
 
 from perplexity import AsyncPerplexity, AuthenticationError, PerplexityError
@@ -55,6 +58,14 @@ DESCRIPTION_PLACEHOLDERS = {
     "decisions_url": "https://docs.perplexity.ai/docs/decisions/quickstart",
     "presets_url": "https://docs.perplexity.ai/docs/agent-api/presets",
 }
+
+API_KEY_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(CONF_API_KEY): TextSelector(
+            TextSelectorConfig(type=TextSelectorType.PASSWORD)
+        ),
+    }
+)
 
 
 class PerplexityConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -117,11 +128,7 @@ class PerplexityConfigFlow(ConfigFlow, domain=DOMAIN):
                 )
         return self.async_show_form(
             step_id="user",
-            data_schema=probatio.Schema(
-                {
-                    probatio.Required(CONF_API_KEY): str,
-                }
-            ),
+            data_schema=API_KEY_SCHEMA,
             errors=errors,
             description_placeholders=DESCRIPTION_PLACEHOLDERS,
         )
@@ -164,7 +171,7 @@ class PerplexityConfigFlow(ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id=step_id,
-            data_schema=probatio.Schema({probatio.Required(CONF_API_KEY): str}),
+            data_schema=API_KEY_SCHEMA,
             errors=errors,
             description_placeholders=DESCRIPTION_PLACEHOLDERS,
         )

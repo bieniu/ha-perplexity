@@ -100,13 +100,14 @@
                 "init": {
                     "data": {
                         "include_home_location": "Uwzgl\u0119dnij lokalizacj\u0119 domu",
-                        "llm_hass_api": "Kontroluj Home Assistant",
+                        "llm_hass_api": "Narz\u0119dzia AI",
                         "model": "Profil",
                         "prompt": "Instrukcje",
                         "reasoning_effort": "Poziom rozumowania"
                     },
                     "data_description": {
                         "include_home_location": "Zazwala na przekazywanie LLM-owi informacji o lokaliacji domu.",
+                        "llm_hass_api": "**Sterowanie urz\u0105dzeniami** ma dost\u0119p tylko do encji udost\u0119pnionych asystentom g\u0142osowym. **Home Assistant** ma dost\u0119p do wszystkiego i dzia\u0142a tylko dla administrator\u00f3w, nie dla urz\u0105dze\u0144 asystenta g\u0142osowego.",
                         "model": "Profil Perplexity, u\u017cywany na potrzeby agenta konwersacji. Opis profili znajdziesz na {presets_url}",
                         "prompt": "Poinstruuj LLM jak powinien reagowa\u0107. Mo\u017ce to by\u0107 szablon.",
                         "reasoning_effort": "Kontroluje ile wysi\u0142ku model wk\u0142ada w rozumowanie. Pozostaw puste, aby u\u017cy\u0107 domy\u015blnego ustawienia profilu"
