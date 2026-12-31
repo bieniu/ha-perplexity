@@ -254,7 +254,7 @@ async def test_ai_task_no_assistant_response(
 
     with pytest.raises(
         HomeAssistantError,
-        match="Last content in chat log is not an AssistantContent",
+        match="Perplexity did not return a response",
     ):
         await ai_task.async_generate_data(
             hass,
@@ -423,28 +423,37 @@ async def test_evaluate_state(
 
 
 @pytest.mark.parametrize(
-    ("answers", "error"),
+    ("answers", "translation_key", "placeholders"),
     [
-        ({**ANSWERS, "extra": ANSWERS["rain"]}, "unexpected answers: extra"),
+        (
+            {**ANSWERS, "extra": ANSWERS["rain"]},
+            "evaluation_unexpected_answers",
+            {"questions": "extra"},
+        ),
         (
             {"rain": ANSWERS["rain"], "sky": ANSWERS["sky"]},
-            "missing answer for severity",
+            "evaluation_missing_answer",
+            {"question": "severity"},
         ),
         (
             {**ANSWERS, "rain": ANSWERS["sky"]},
-            "answer type choice does not match question rain",
+            "evaluation_answer_type_mismatch",
+            {"question": "rain", "answer_type": "choice"},
         ),
         (
             {**ANSWERS, "sky": {**ANSWERS["sky"], "choice": "overcast"}},
-            "invalid choice for sky",
+            "evaluation_invalid_choice",
+            {"question": "sky"},
         ),
         (
             {**ANSWERS, "sky": {**ANSWERS["sky"], "probabilities": {"cloudy": 1}}},
-            "invalid choice for sky",
+            "evaluation_invalid_choice",
+            {"question": "sky"},
         ),
         (
             {**ANSWERS, "severity": {**ANSWERS["severity"], "probabilities": {"0": 1}}},
-            "invalid score levels for severity",
+            "evaluation_invalid_score",
+            {"question": "severity"},
         ),
         (
             {
@@ -454,7 +463,8 @@ async def test_evaluate_state(
                     "probabilities": {"0": 0.5, "1": 0.3, "2": 0.1, "3": 0.1},
                 },
             },
-            "invalid score levels for severity",
+            "evaluation_invalid_score",
+            {"question": "severity"},
         ),
     ],
 )
@@ -463,12 +473,13 @@ async def test_evaluate_invalid_response(
     mock_setup_entry: MockConfigEntry,
     mock_perplexity_client: MagicMock,
     answers: dict[str, Any],
-    error: str,
+    translation_key: str,
+    placeholders: dict[str, str],
 ) -> None:
     """Test answers HA cannot use raise a translated error."""
     mock_perplexity_client.decisions.create.return_value = _decision_response(answers)
 
-    with pytest.raises(HomeAssistantError, match="Invalid evaluation response") as exc:
+    with pytest.raises(HomeAssistantError) as exc:
         await ai_task.async_evaluate(
             hass,
             task_name="Weather check",
@@ -477,8 +488,8 @@ async def test_evaluate_invalid_response(
             questions=QUESTIONS,
         )
 
-    assert exc.value.translation_key == "invalid_evaluation_response"
-    assert exc.value.translation_placeholders == {"entry": "Perplexity", "error": error}
+    assert exc.value.translation_key == translation_key
+    assert exc.value.translation_placeholders == {"entry": "Perplexity", **placeholders}
 
 
 async def test_evaluate_malformed_response(
@@ -493,7 +504,7 @@ async def test_evaluate_malformed_response(
         value={"model": "pplx-decider-latest", "answers": answers, "usage": {}},
     )
 
-    with pytest.raises(HomeAssistantError, match="Invalid evaluation response") as exc:
+    with pytest.raises(HomeAssistantError) as exc:
         await ai_task.async_evaluate(
             hass,
             task_name="Weather check",
@@ -502,9 +513,10 @@ async def test_evaluate_malformed_response(
             questions=QUESTIONS,
         )
 
+    assert exc.value.translation_key == "evaluation_malformed_answer"
     assert exc.value.translation_placeholders == {
         "entry": "Perplexity",
-        "error": "malformed answer for severity",
+        "question": "severity",
     }
 
 

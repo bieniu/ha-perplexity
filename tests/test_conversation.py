@@ -340,21 +340,14 @@ async def test_conversation_tool_loop_limit(
     assert result.response.speech["plain"]["speech"] == "Unable to get response"
 
 
-@pytest.mark.parametrize(
-    ("arguments", "error"),
-    [
-        ("{not json", "invalid tool arguments"),
-        ("[1, 2]", "tool arguments are not an object"),
-    ],
-)
+@pytest.mark.parametrize("arguments", ["{not json", "[1, 2]"])
 async def test_conversation_tool_call_invalid_arguments(
     hass: HomeAssistant,
     mock_perplexity_client: MagicMock,
     mock_setup_entry: MockConfigEntry,
     arguments: str,
-    error: str,
 ) -> None:
-    """Test unusable tool arguments end the turn with an API error."""
+    """Test unusable tool arguments end the turn with an error."""
     _record_requests(
         mock_perplexity_client,
         [
@@ -367,8 +360,9 @@ async def test_conversation_tool_call_invalid_arguments(
     result = await _converse(hass, "What time is it?")
 
     assert result.response.response_type == intent.IntentResponseType.ERROR
-    assert result.response.speech["plain"]["speech"].startswith(
-        f"Error talking to Perplexity API for Perplexity: {error}"
+    assert result.response.speech["plain"]["speech"] == (
+        "Perplexity requested a tool with arguments Home Assistant cannot read, "
+        "try again"
     )
 
 
