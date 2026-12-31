@@ -264,13 +264,10 @@ async def _async_iter_events(
     usage_callback: Callable[[TokenUsage], None] | None = None,
 ) -> AsyncGenerator[ResponseStreamChunk]:
     """Yield stream events, raising on failed or truncated responses."""
-    usage_reported = False
 
     def report_usage(response: object) -> None:
         # Reported before any raise below, truncated responses are billed too
-        nonlocal usage_reported
-        if usage_callback and not usage_reported:
-            usage_reported = True
+        if usage_callback:
             usage_callback(TokenUsage.from_response_usage(_field(response, "usage")))
 
     try:
