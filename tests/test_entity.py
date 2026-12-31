@@ -428,12 +428,9 @@ async def test_transform_stream_dict_message_item() -> None:
     assert deltas == [{"role": "assistant"}, {"content": "Włączone."}]
 
 
-@pytest.mark.parametrize(
-    ("arguments", "error"),
-    [("{not json", "invalid tool arguments"), ("[]", "not an object")],
-)
-async def test_transform_stream_invalid_arguments(arguments: str, error: str) -> None:
-    """Test unusable tool arguments raise an API error."""
+@pytest.mark.parametrize("arguments", ["{not json", "[]"])
+async def test_transform_stream_invalid_arguments(arguments: str) -> None:
+    """Test unusable tool arguments raise a translated error."""
     stream = _as_stream(
         output_item_events(function_call_item("llm__GetDateTime", arguments))
     )
@@ -441,10 +438,8 @@ async def test_transform_stream_invalid_arguments(arguments: str, error: str) ->
     with pytest.raises(HomeAssistantError) as exc_info:
         _ = [d async for d in _transform_stream(stream, "Perplexity")]
 
-    assert exc_info.value.translation_key == "api_error"
-    placeholders = exc_info.value.translation_placeholders
-    assert placeholders is not None
-    assert error in placeholders["error"]
+    assert exc_info.value.translation_key == "invalid_tool_arguments"
+    assert exc_info.value.translation_placeholders == {"entry": "Perplexity"}
 
 
 def test_prepare_files_for_prompt_file_not_exists() -> None:
@@ -559,8 +554,8 @@ async def test_ai_task_requires_action_status(
         ),
         (
             SimpleNamespace(type="response.cancelled"),
-            "api_error",
-            {"entry": "Perplexity", "error": "response.cancelled"},
+            "response_failed",
+            {"entry": "Perplexity", "status": "response.cancelled"},
         ),
         (
             SimpleNamespace(type="error", error={"message": "Upstream timeout"}),
@@ -576,6 +571,14 @@ async def test_ai_task_requires_action_status(
             ),
             "response_incomplete",
             {"entry": "Perplexity", "reason": "max_output_tokens"},
+        ),
+        (
+            SimpleNamespace(
+                type="response.incomplete",
+                response=SimpleNamespace(incomplete_details=None),
+            ),
+            "response_incomplete_no_reason",
+            {"entry": "Perplexity"},
         ),
         (
             SimpleNamespace(
@@ -603,8 +606,8 @@ async def test_ai_task_requires_action_status(
                 type="response.completed",
                 response=SimpleNamespace(status="cancelled", error=None),
             ),
-            "api_error",
-            {"entry": "Perplexity", "error": "response cancelled"},
+            "response_failed",
+            {"entry": "Perplexity", "status": "cancelled"},
         ),
     ],
 )

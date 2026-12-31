@@ -144,17 +144,41 @@
         "auth_error": {
             "message": "Uwierzytelnienie nie powiod\u0142o si\u0119 dla {entry}, zaktualizuj sw\u00f3j klucz API"
         },
+        "evaluation_answer_type_mismatch": {
+            "message": "{entry} zwr\u00f3ci\u0142o odpowied\u017a typu `{answer_type}` na pytanie `{question}`, kt\u00f3re oczekuje innego typu"
+        },
+        "evaluation_invalid_choice": {
+            "message": "{entry} zwr\u00f3ci\u0142o wyb\u00f3r spoza dozwolonych opcji dla pytania `{question}`"
+        },
+        "evaluation_invalid_score": {
+            "message": "{entry} zwr\u00f3ci\u0142o poziomy oceny, kt\u00f3re nie pasuj\u0105 do pytania `{question}`"
+        },
+        "evaluation_malformed_answer": {
+            "message": "{entry} zwr\u00f3ci\u0142o niepe\u0142n\u0105 odpowied\u017a na pytanie `{question}`"
+        },
+        "evaluation_missing_answer": {
+            "message": "{entry} nie odpowiedzia\u0142o na pytanie `{question}`"
+        },
+        "evaluation_unexpected_answers": {
+            "message": "{entry} odpowiedzia\u0142o na pytania, kt\u00f3rych nie zadano: {questions}"
+        },
         "file_not_found": {
             "message": "`{file_path}` nie istnieje"
         },
-        "invalid_evaluation_response": {
-            "message": "Nieprawid\u0142owa odpowied\u017a oceny z {entry}: {error}"
+        "invalid_tool_arguments": {
+            "message": "{entry} za\u017c\u0105da\u0142o narz\u0119dzia z argumentami, kt\u00f3rych Home Assistant nie potrafi odczyta\u0107, spr\u00f3buj ponownie"
         },
         "no_assistant_response": {
-            "message": "Ostatnia tre\u015b\u0107 w dzienniku czatu nie jest tre\u015bci\u0105 AssistantContent"
+            "message": "Perplexity nie zwr\u00f3ci\u0142o odpowiedzi, spr\u00f3buj ponownie"
+        },
+        "response_failed": {
+            "message": "Odpowied\u017a z {entry} nie zosta\u0142a uko\u0144czona ({status}), spr\u00f3buj ponownie"
         },
         "response_incomplete": {
             "message": "Odpowied\u017a z {entry} zosta\u0142a przerwana ({reason}), spr\u00f3buj ponownie lub upro\u015b\u0107 swoje zapytanie"
+        },
+        "response_incomplete_no_reason": {
+            "message": "Odpowied\u017a z {entry} zosta\u0142a przerwana, spr\u00f3buj ponownie lub upro\u015b\u0107 swoje zapytanie"
         },
         "structured_response_error": {
             "message": "B\u0142\u0105d w ustrukturyzowanej odpowiedzi Perplexity: {error}"

@@ -92,13 +92,29 @@ def get_device_info(subentry: ConfigSubentry) -> dr.DeviceInfo:
     )
 
 
-def _api_error(entry_title: str, error: str) -> HomeAssistantError:
-    """Build the translated API error."""
+def _error(
+    translation_key: str, entry_title: str, **placeholders: str
+) -> HomeAssistantError:
+    """Build a translated error naming the config entry."""
     return HomeAssistantError(
         translation_domain=DOMAIN,
-        translation_key="api_error",
-        translation_placeholders={"entry": entry_title, "error": error},
+        translation_key=translation_key,
+        translation_placeholders={"entry": entry_title, **placeholders},
     )
+
+
+def _api_error(entry_title: str, error: str) -> HomeAssistantError:
+    """Build the translated API error."""
+    return _error("api_error", entry_title, error=error)
+
+
+def _failed_error(
+    entry_title: str, message: str | None, status: str
+) -> HomeAssistantError:
+    """Return the error for a failed response, which may carry no message."""
+    if message:
+        return _api_error(entry_title, message)
+    return _error("response_failed", entry_title, status=status)
 
 
 def _adjust_schema(schema: dict[str, Any]) -> None:
@@ -236,15 +252,9 @@ def _field(obj: object, key: str) -> Any:  # noqa: ANN401
 
 def _incomplete_error(entry_title: str, response: object) -> HomeAssistantError:
     """Return the error for a response truncated before completion."""
-    details = _field(response, "incomplete_details")
-    return HomeAssistantError(
-        translation_domain=DOMAIN,
-        translation_key="response_incomplete",
-        translation_placeholders={
-            "entry": entry_title,
-            "reason": _field(details, "reason") or "unknown",
-        },
-    )
+    if reason := _field(_field(response, "incomplete_details"), "reason"):
+        return _error("response_incomplete", entry_title, reason=reason)
+    return _error("response_incomplete_no_reason", entry_title)
 
 
 def _decode_tool_arguments(arguments: str | None, entry_title: str) -> dict[str, Any]:
@@ -252,9 +262,9 @@ def _decode_tool_arguments(arguments: str | None, entry_title: str) -> dict[str,
     try:
         tool_args = json.loads(arguments or "{}")
     except json.JSONDecodeError as err:
-        raise _api_error(entry_title, f"invalid tool arguments: {err}") from err
+        raise _error("invalid_tool_arguments", entry_title) from err
     if not isinstance(tool_args, dict):
-        raise _api_error(entry_title, "tool arguments are not an object")
+        raise _error("invalid_tool_arguments", entry_title)
     return tool_args
 
 
@@ -282,7 +292,7 @@ async def _async_iter_events(
                     raise _incomplete_error(entry_title, chunk.response)
                 if status not in (None, "completed", "requires_action"):
                     error = _field(_field(chunk.response, "error"), "message")
-                    raise _api_error(entry_title, error or f"response {status}")
+                    raise _failed_error(entry_title, error, status)
                 continue
             # The SDK union lacks these terminals, so they arrive loosely typed
             event_type: str = chunk.type
@@ -291,7 +301,7 @@ async def _async_iter_events(
                 raise _incomplete_error(entry_title, _field(chunk, "response"))
             if event_type in ("response.cancelled", "error"):
                 error = _field(_field(chunk, "error"), "message")
-                raise _api_error(entry_title, error or event_type)
+                raise _failed_error(entry_title, error, event_type)
             yield chunk
     except PerplexityError as err:
         raise _api_error(entry_title, str(err)) from err
