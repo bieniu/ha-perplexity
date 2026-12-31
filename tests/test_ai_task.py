@@ -12,7 +12,7 @@ from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.const import CONF_MODEL
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import llm
+from homeassistant.helpers import llm, selector
 from homeassistant.util.json import JsonValueType
 from perplexity import AuthenticationError, PerplexityError
 from perplexity._models import construct_type
@@ -79,6 +79,49 @@ async def test_ai_task_generate_data_with_structure(
     ]
     assert response_format["type"] == "json_schema"
     assert response_format["json_schema"]["name"] == expected_name
+
+
+async def test_ai_task_structure_response_format(
+    hass: HomeAssistant,
+    mock_setup_entry: MockConfigEntry,
+    mock_perplexity_client: MagicMock,
+) -> None:
+    """Test the structure is sent as a strict JSON Schema without HA extensions."""
+    mock_perplexity_client.responses.create = AsyncMock(
+        return_value=create_mock_stream('{"summary": "ok"}')
+    )
+
+    await ai_task.async_generate_data(
+        hass,
+        task_name="Test task",
+        entity_id="ai_task.fast",
+        instructions="Test instructions",
+        structure=probatio.Schema(
+            {
+                probatio.Required("summary"): str,
+                probatio.Required("note"): probatio.Any(None, str),
+                probatio.Optional("color"): selector.SelectSelector(
+                    {"options": ["red", "blue"]}
+                ),
+                probatio.Optional("entity"): selector.EntitySelector(),
+            }
+        ),
+    )
+
+    response_format = mock_perplexity_client.responses.create.call_args.kwargs[
+        "response_format"
+    ]
+    assert response_format["json_schema"]["schema"] == {
+        "type": "object",
+        "properties": {
+            "summary": {"type": "string"},
+            "note": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+            "color": {"type": ["string", "null"], "enum": ["red", "blue", None]},
+            "entity": {"type": ["string", "null"]},
+        },
+        "required": ["summary", "note", "color", "entity"],
+        "additionalProperties": False,
+    }
 
 
 async def test_ai_task_generate_data_invalid_json(
