@@ -33,6 +33,7 @@ from .const import (
     SIGNAL_USAGE,
     WEB_SEARCH_ADDITIONAL_INSTRUCTION,
 )
+from .schema import adjust_schema
 
 # Max number of back and forth with the LLM to generate a response
 MAX_TOOL_ITERATIONS = 10
@@ -117,32 +118,6 @@ def _failed_error(
     return _error("response_failed", entry_title, status=status)
 
 
-def _adjust_schema(schema: dict[str, Any]) -> None:
-    """Adjust the schema to be compatible with Perplexity API."""
-    schema_type = schema.get("type")
-    if schema_type == "object":
-        if "properties" not in schema:
-            return
-
-        if "required" not in schema:
-            schema["required"] = []
-
-        # Ensure all properties are required
-        for prop, prop_info in schema["properties"].items():
-            _adjust_schema(prop_info)
-            if prop not in schema["required"]:
-                # Combinators like anyOf carry no type to make nullable
-                if "type" in prop_info:
-                    prop_info["type"] = [prop_info["type"], "null"]
-                schema["required"].append(prop)
-
-    elif schema_type == "array":
-        if "items" not in schema:
-            return
-
-        _adjust_schema(schema["items"])
-
-
 def _format_structured_output(
     name: str, schema: probatio.Schema, llm_api: llm.APIInstance | None
 ) -> dict[str, str | dict[str, Any]]:
@@ -161,9 +136,10 @@ def _format_structured_output(
         custom_serializer=(
             llm_api.custom_serializer if llm_api else llm.selector_serializer
         ),
+        openapi_version="3.1.0",
     )
 
-    _adjust_schema(result_schema)
+    adjust_schema(result_schema)
 
     result["json_schema"]["schema"] = result_schema
     return result

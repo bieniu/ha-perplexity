@@ -165,6 +165,9 @@
         "file_not_found": {
             "message": "`{file_path}` nie istnieje"
         },
+        "invalid_schema_reference": {
+            "message": "Struktura odpowiedzi wskazuje na `{reference}`, kt\u00f3re nie istnieje"
+        },
         "invalid_tool_arguments": {
             "message": "{entry} za\u017c\u0105da\u0142o narz\u0119dzia z argumentami, kt\u00f3rych Home Assistant nie potrafi odczyta\u0107, spr\u00f3buj ponownie"
         },
@@ -185,6 +188,9 @@
         },
         "unsupported_file_type": {
             "message": "Interfejs API Perplexity obs\u0142uguje tylko obrazy, `{file_path}` nie jest obrazem"
+        },
+        "unsupported_schema_reference": {
+            "message": "Struktura odpowiedzi u\u017cywa odwo\u0142ania `{reference}`, kt\u00f3re nie jest obs\u0142ugiwane"
         }
     },
     "selector": {

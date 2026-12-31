@@ -12,7 +12,7 @@ from homeassistant.components import ai_task, conversation
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import llm
+from homeassistant.helpers import llm, selector
 from perplexity import AuthenticationError, PerplexityError
 from perplexity.generated.api import FunctionCallOutputItemOutput
 from perplexity.types.function_call_output_item import FunctionCallOutputItem
@@ -20,7 +20,6 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.perplexity.const import DOMAIN
 from custom_components.perplexity.entity import (
-    _adjust_schema,
     _async_iter_events,
     _convert_content_to_input,
     _format_structured_output,
@@ -30,100 +29,6 @@ from custom_components.perplexity.entity import (
 )
 
 from .conftest import function_call_item, message_item, output_item_events
-
-
-@pytest.mark.parametrize(
-    ("schema", "expected"),
-    [
-        (
-            {
-                "type": "object",
-                "properties": {"name": {"type": "string"}, "age": {"type": "integer"}},
-            },
-            {
-                "type": "object",
-                "properties": {
-                    "name": {"type": ["string", "null"]},
-                    "age": {"type": ["integer", "null"]},
-                },
-                "required": ["name", "age"],
-            },
-        ),
-        ({"type": "object"}, {"type": "object"}),
-        (
-            {
-                "type": "object",
-                "properties": {"name": {"type": "string"}, "age": {"type": "integer"}},
-                "required": ["name"],
-            },
-            {
-                "type": "object",
-                "properties": {
-                    "name": {"type": "string"},
-                    "age": {"type": ["integer", "null"]},
-                },
-                "required": ["name", "age"],
-            },
-        ),
-        (
-            {
-                "type": "array",
-                "items": {"type": "object", "properties": {"id": {"type": "integer"}}},
-            },
-            {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {"id": {"type": ["integer", "null"]}},
-                    "required": ["id"],
-                },
-            },
-        ),
-        ({"type": "array"}, {"type": "array"}),
-        (
-            {
-                "type": "object",
-                "properties": {
-                    "nested": {
-                        "type": "object",
-                        "properties": {"value": {"type": "string"}},
-                    },
-                },
-            },
-            {
-                "type": "object",
-                "properties": {
-                    "nested": {
-                        "type": ["object", "null"],
-                        "properties": {"value": {"type": ["string", "null"]}},
-                        "required": ["value"],
-                    },
-                },
-                "required": ["nested"],
-            },
-        ),
-        (
-            {
-                "type": "object",
-                "properties": {
-                    "x": {"anyOf": [{"type": "string"}, {"type": "integer"}]}
-                },
-            },
-            {
-                "type": "object",
-                "properties": {
-                    "x": {"anyOf": [{"type": "string"}, {"type": "integer"}]}
-                },
-                "required": ["x"],
-            },
-        ),
-    ],
-)
-def test_adjust_schema(schema: dict[str, Any], expected: dict[str, Any]) -> None:
-    """Test _adjust_schema makes every property required."""
-    _adjust_schema(schema)
-
-    assert schema == expected
 
 
 def test_format_structured_output_without_llm_api() -> None:
@@ -136,6 +41,50 @@ def test_format_structured_output_without_llm_api() -> None:
     assert result["json_schema"]["name"] == "test_name"
     assert result["json_schema"]["strict"] is True
     assert "schema" in result["json_schema"]
+
+
+@pytest.mark.parametrize(
+    ("key", "field", "expected"),
+    [
+        (
+            probatio.Required,
+            probatio.Any(None, str),
+            {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        ),
+        (
+            probatio.Optional,
+            selector.SelectSelector({"options": ["red", "blue"]}),
+            {"type": ["string", "null"], "enum": ["red", "blue", None]},
+        ),
+        (
+            probatio.Optional,
+            selector.EntitySelector(),
+            {"type": ["string", "null"]},
+        ),
+        (
+            probatio.Optional,
+            probatio.Any(int, str),
+            {
+                "anyOf": [
+                    {"anyOf": [{"type": "integer"}, {"type": "string"}]},
+                    {"type": "null"},
+                ]
+            },
+        ),
+    ],
+)
+def test_format_structured_output_field(
+    key: type, field: object, expected: dict[str, Any]
+) -> None:
+    """Fields use JSON Schema nullability, with optional ones required and nullable."""
+    result = _format_structured_output(
+        "test_name", probatio.Schema({key("value"): field}), None
+    )
+
+    assert isinstance(result["json_schema"], dict)
+    schema = result["json_schema"]["schema"]
+    assert schema["properties"] == {"value": expected}
+    assert schema["required"] == ["value"]
 
 
 def test_format_structured_output_with_llm_api() -> None:
