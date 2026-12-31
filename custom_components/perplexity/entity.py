@@ -4,6 +4,7 @@ import base64
 import json
 import re
 from collections.abc import AsyncGenerator, AsyncIterable, Callable, Iterable
+from dataclasses import dataclass
 from mimetypes import guess_file_type
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -12,9 +13,11 @@ import probatio
 from homeassistant.components import conversation
 from homeassistant.config_entries import ConfigSubentry
 from homeassistant.const import CONF_MODEL
+from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import llm
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.json import json_dumps
 from probatio import to_openapi
@@ -27,6 +30,7 @@ from .const import (
     CONF_REASONING_EFFORT,
     DOMAIN,
     LOGGER,
+    SIGNAL_USAGE,
     WEB_SEARCH_ADDITIONAL_INSTRUCTION,
 )
 
@@ -35,6 +39,57 @@ MAX_TOOL_ITERATIONS = 10
 
 # The API rejects custom tools using the names of its built-in tools
 RESERVED_TOOL_NAMES = {"web_search"}
+
+
+def _count(value: object) -> int:
+    """Return a positive int token count, else 0."""
+    # bool is an int subclass but never a count
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+        return value
+    return 0
+
+
+@dataclass(frozen=True, slots=True)
+class TokenUsage:
+    """Token counts reported for one request."""
+
+    input_tokens: int = 0
+    cached_input_tokens: int = 0
+    output_tokens: int = 0
+    reasoning_tokens: int = 0
+
+    @classmethod
+    def from_response_usage(cls, usage: object) -> TokenUsage:
+        """Build from an Agent API usage object."""
+        input_details = _field(usage, "input_tokens_details")
+        cached = _count(_field(input_details, "cached_tokens")) or _count(
+            _field(input_details, "cache_read_input_tokens")
+        )
+        return cls(
+            input_tokens=_count(_field(usage, "input_tokens")),
+            cached_input_tokens=cached,
+            output_tokens=_count(_field(usage, "output_tokens")),
+            reasoning_tokens=_count(
+                _field(_field(usage, "output_tokens_details"), "reasoning_tokens")
+            ),
+        )
+
+    @classmethod
+    def from_decision_usage(cls, usage: object) -> TokenUsage:
+        """Build from a Decisions API usage object."""
+        return cls(
+            input_tokens=_count(_field(usage, "input_tokens")),
+            output_tokens=_count(_field(usage, "output_tokens")),
+        )
+
+
+def get_device_info(subentry: ConfigSubentry) -> dr.DeviceInfo:
+    """Return the device info shared by a subentry's entities."""
+    return dr.DeviceInfo(
+        identifiers={(DOMAIN, subentry.subentry_id)},
+        name=subentry.title,
+        entry_type=dr.DeviceEntryType.SERVICE,
+    )
 
 
 def _api_error(entry_title: str, error: str) -> HomeAssistantError:
@@ -204,14 +259,23 @@ def _decode_tool_arguments(arguments: str | None, entry_title: str) -> dict[str,
 
 
 async def _async_iter_events(
-    stream: AsyncIterable[ResponseStreamChunk], entry_title: str
+    stream: AsyncIterable[ResponseStreamChunk],
+    entry_title: str,
+    usage_callback: Callable[[TokenUsage], None] | None = None,
 ) -> AsyncGenerator[ResponseStreamChunk]:
     """Yield stream events, raising on failed or truncated responses."""
+
+    def report_usage(response: object) -> None:
+        # Reported before any raise below, truncated responses are billed too
+        if usage_callback:
+            usage_callback(TokenUsage.from_response_usage(_field(response, "usage")))
+
     try:
         async for chunk in stream:
             if chunk.type == "response.failed":
                 raise _api_error(entry_title, chunk.error.message)
             if chunk.type == "response.completed":
+                report_usage(chunk.response)
                 # Failed and cancelled runs can still end with this event
                 status = _field(chunk.response, "status")
                 if status == "incomplete":
@@ -223,6 +287,7 @@ async def _async_iter_events(
             # The SDK union lacks these terminals, so they arrive loosely typed
             event_type: str = chunk.type
             if event_type == "response.incomplete":
+                report_usage(_field(chunk, "response"))
                 raise _incomplete_error(entry_title, _field(chunk, "response"))
             if event_type in ("response.cancelled", "error"):
                 error = _field(_field(chunk, "error"), "message")
@@ -233,14 +298,16 @@ async def _async_iter_events(
 
 
 async def _transform_stream(
-    stream: AsyncIterable[ResponseStreamChunk], entry_title: str
+    stream: AsyncIterable[ResponseStreamChunk],
+    entry_title: str,
+    usage_callback: Callable[[TokenUsage], None] | None = None,
 ) -> AsyncGenerator[conversation.AssistantContentDeltaDict]:
     """Transform the Perplexity stream to delta content."""
     role_open = False
 
     # The SDK leaves an output item as a raw dict when its generated model does
     # not validate (a message streamed with `content: null`), so read via _field
-    async for chunk in _async_iter_events(stream, entry_title):
+    async for chunk in _async_iter_events(stream, entry_title, usage_callback):
         if chunk.type == "response.output_item.added":
             if _field(chunk.item, "type") == "message" and not role_open:
                 # Consecutive message items must share one content, HA reads
@@ -324,10 +391,13 @@ class PerplexityEntity(Entity):
         self.subentry = subentry
         self.model = subentry.data[CONF_MODEL]
         self._attr_unique_id = subentry.subentry_id
-        self._attr_device_info = dr.DeviceInfo(
-            identifiers={(DOMAIN, subentry.subentry_id)},
-            name=subentry.title,
-            entry_type=dr.DeviceEntryType.SERVICE,
+        self._attr_device_info = get_device_info(subentry)
+
+    @callback
+    def _async_report_usage(self, usage: TokenUsage) -> None:
+        """Send token usage to the subentry's sensors."""
+        async_dispatcher_send(
+            self.hass, SIGNAL_USAGE.format(self.subentry.subentry_id), usage
         )
 
     def _translate_api_error(self, err: PerplexityError) -> HomeAssistantError:
@@ -424,7 +494,11 @@ class PerplexityEntity(Entity):
                         content
                         async for content in chat_log.async_add_delta_content_stream(
                             self.entity_id,
-                            _transform_stream(stream, self.entry.title),
+                            _transform_stream(
+                                stream,
+                                self.entry.title,
+                                self._async_report_usage,
+                            ),
                         )
                     ]
                 )

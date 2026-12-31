@@ -116,6 +116,26 @@
             }
         }
     },
+    "entity": {
+        "sensor": {
+            "cached_input_tokens": {
+                "name": "Cached input tokens",
+                "unit_of_measurement": "tokens"
+            },
+            "input_tokens": {
+                "name": "Input tokens",
+                "unit_of_measurement": "tokens"
+            },
+            "output_tokens": {
+                "name": "Output tokens",
+                "unit_of_measurement": "tokens"
+            },
+            "reasoning_tokens": {
+                "name": "Reasoning tokens",
+                "unit_of_measurement": "tokens"
+            }
+        }
+    },
     "exceptions": {
         "api_error": {
             "message": "Error talking to Perplexity API for {entry}: {error}"

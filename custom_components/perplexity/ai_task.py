@@ -12,7 +12,7 @@ from perplexity.types import DecisionAnswer
 
 from . import PerplexityConfigEntry
 from .const import DOMAIN, SUBENTRY_TYPE_AI_TASK, SUBENTRY_TYPE_AI_TASK_EVALUATE
-from .entity import PerplexityEntity, _prepare_files_for_prompt
+from .entity import PerplexityEntity, TokenUsage, _prepare_files_for_prompt
 
 
 async def async_setup_entry(
@@ -195,6 +195,8 @@ class PerplexityEvaluateEntity(
             )
         except PerplexityError as err:
             raise self._translate_api_error(err) from err
+
+        self._async_report_usage(TokenUsage.from_decision_usage(response.usage))
 
         return ai_task.EvaluationTaskResult(
             answers=_convert_answers(task.questions, response.answers, self.entry.title)

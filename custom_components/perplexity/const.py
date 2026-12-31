@@ -6,6 +6,7 @@ from homeassistant.const import CONF_LLM_HASS_API, CONF_PROMPT
 from homeassistant.helpers import llm
 
 DOMAIN = "perplexity"
+SIGNAL_USAGE = f"{DOMAIN}_usage_{{}}"
 LOGGER = logging.getLogger(__package__)
 
 CONF_INCLUDE_HOME_LOCATION = "include_home_location"

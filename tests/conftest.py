@@ -163,6 +163,7 @@ def output_item_events(
 async def create_mock_stream(
     content: str = "",
     tool_calls: Sequence[FunctionCallOutputItemOutput] = (),
+    usage: object = None,
 ) -> AsyncGenerator[Any]:
     """Create a mock Agent API stream yielding tool calls and then text."""
     yield MagicMock(type="response.created")
@@ -173,7 +174,9 @@ async def create_mock_stream(
     if content:
         yield output_item_events(message_item())[0]
         yield MagicMock(type="response.output_text.delta", delta=content)
-    yield MagicMock(type="response.completed", response=MagicMock(status="completed"))
+    yield MagicMock(
+        type="response.completed", response=MagicMock(status="completed", usage=usage)
+    )
 
 
 def expose_light(hass: HomeAssistant) -> list[ServiceCall]:
