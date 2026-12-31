@@ -391,8 +391,8 @@ _TURN_ON_ITEM = {
 @pytest.mark.parametrize(
     "item",
     [
-        FunctionCallOutputItem(**_TURN_ON_ITEM),
-        FunctionCallOutputItemOutput(**_TURN_ON_ITEM),
+        FunctionCallOutputItem.model_validate(_TURN_ON_ITEM),
+        FunctionCallOutputItemOutput.model_validate(_TURN_ON_ITEM),
         _TURN_ON_ITEM,
     ],
 )
