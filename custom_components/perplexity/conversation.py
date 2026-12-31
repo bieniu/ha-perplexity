@@ -16,6 +16,8 @@ from .const import (
 )
 from .entity import PerplexityEntity
 
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(
     hass: HomeAssistant,

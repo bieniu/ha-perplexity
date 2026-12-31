@@ -14,6 +14,8 @@ from . import PerplexityConfigEntry
 from .const import DOMAIN, SUBENTRY_TYPE_AI_TASK, SUBENTRY_TYPE_AI_TASK_EVALUATE
 from .entity import PerplexityEntity, TokenUsage, _prepare_files_for_prompt
 
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
