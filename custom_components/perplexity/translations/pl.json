@@ -120,19 +120,19 @@
         "sensor": {
             "cached_input_tokens": {
                 "name": "Tokeny wej\u015bciowe z pami\u0119ci podr\u0119cznej",
-                "unit_of_measurement": "tokeny"
+                "unit_of_measurement": "token\u00f3w"
             },
             "input_tokens": {
                 "name": "Tokeny wej\u015bciowe",
-                "unit_of_measurement": "tokeny"
+                "unit_of_measurement": "token\u00f3w"
             },
             "output_tokens": {
                 "name": "Tokeny wyj\u015bciowe",
-                "unit_of_measurement": "tokeny"
+                "unit_of_measurement": "token\u00f3w"
             },
             "reasoning_tokens": {
                 "name": "Tokeny rozumowania",
-                "unit_of_measurement": "tokeny"
+                "unit_of_measurement": "token\u00f3w"
             }
         }
     },
