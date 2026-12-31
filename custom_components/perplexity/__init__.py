@@ -16,7 +16,7 @@ from .const import (
     MIN_MAX_TOKENS,
 )
 
-PLATFORMS = [Platform.AI_TASK, Platform.CONVERSATION]
+PLATFORMS = [Platform.AI_TASK, Platform.CONVERSATION, Platform.SENSOR]
 
 type PerplexityConfigEntry = ConfigEntry[AsyncPerplexity]
 

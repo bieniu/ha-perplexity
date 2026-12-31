@@ -54,6 +54,18 @@ Perplexity integration supports:
 - control of entities exposed to Assist through Home Assistant's LLM tools (the **Assist** API), the same way the built-in AI integrations work
 - live entity state through the `GetLiveContext` tool, so the assistant can answer questions about your home
 - timers and delayed commands (for example, turn off the light in 10 minutes) on voice devices that support timers; Home Assistant's default agent runs the delayed command when the timer ends
+- token usage diagnostic sensors for every conversation agent and AI task (disabled by default)
+
+## Token usage sensors
+
+Every conversation agent and AI task gets four diagnostic sensors on its device: **Input tokens**, **Cached input tokens**, **Output tokens** and **Reasoning tokens**. AI task evaluation devices get only **Input tokens** and **Output tokens**, because the Decisions API doesn't report the other two.
+
+The sensors are disabled by default. To use them, open the device page, select the sensor and turn it on.
+
+- Values are running totals. They only increase, survive restarts and count from the moment you enable each sensor, not from your whole Perplexity account history.
+- Cached input tokens are a subset of input tokens, and reasoning tokens are a subset of output tokens, as the API reports them.
+- Responses the API reports as truncated, for example when they hit the output token limit, are still counted. Requests that fail or lose the connection midway report no usage.
+- The sensors use the `total_increasing` state class, so you can use them in long-term statistics and with the utility meter helper for daily or monthly usage.
 
 ## AI Task examples
 

@@ -116,6 +116,26 @@
             }
         }
     },
+    "entity": {
+        "sensor": {
+            "cached_input_tokens": {
+                "name": "Tokeny wej\u015bciowe z pami\u0119ci podr\u0119cznej",
+                "unit_of_measurement": "tokeny"
+            },
+            "input_tokens": {
+                "name": "Tokeny wej\u015bciowe",
+                "unit_of_measurement": "tokeny"
+            },
+            "output_tokens": {
+                "name": "Tokeny wyj\u015bciowe",
+                "unit_of_measurement": "tokeny"
+            },
+            "reasoning_tokens": {
+                "name": "Tokeny rozumowania",
+                "unit_of_measurement": "tokeny"
+            }
+        }
+    },
     "exceptions": {
         "api_error": {
             "message": "B\u0142\u0105d komunikacji z interfejsem API Perplexity dla {entry}: {error}"
