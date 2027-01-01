@@ -9,6 +9,7 @@ from mimetypes import guess_file_type
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+import httpx
 import probatio
 from homeassistant.components import conversation
 from homeassistant.config_entries import ConfigSubentry
@@ -279,8 +280,10 @@ async def _async_iter_events(
                 error = _field(_field(chunk, "error"), "message")
                 raise _failed_error(entry_title, error, event_type)
             yield chunk
-    except PerplexityError as err:
-        raise _api_error(entry_title, str(err)) from err
+    except (PerplexityError, httpx.HTTPError) as err:
+        # The SDK only wraps transport errors of the initial request, not of the body
+        # iteration. Timeouts carry an empty message, so fall back to the class name
+        raise _api_error(entry_title, str(err) or type(err).__name__) from err
 
 
 async def _transform_stream(

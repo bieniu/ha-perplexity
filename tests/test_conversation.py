@@ -6,6 +6,7 @@ from collections.abc import AsyncGenerator
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
+import httpx
 import pytest
 from homeassistant.components import conversation
 from homeassistant.components.conversation.chat_log import async_get_chat_log
@@ -232,6 +233,36 @@ async def test_conversation_stream_failed(
     assert result.response.response_type == intent.IntentResponseType.ERROR
     assert result.response.speech["plain"]["speech"] == (
         "Error talking to Perplexity API for Perplexity: Something broke"
+    )
+
+
+@pytest.mark.parametrize(
+    ("exception", "error"),
+    [
+        (httpx.ReadTimeout(""), "ReadTimeout"),
+        (httpx.RemoteProtocolError("Peer closed"), "Peer closed"),
+    ],
+)
+async def test_conversation_stream_transport_error(
+    hass: HomeAssistant,
+    mock_perplexity_client: MagicMock,
+    mock_setup_entry: MockConfigEntry,
+    exception: Exception,
+    error: str,
+) -> None:
+    """Test conversation returns an error when the connection drops mid-stream."""
+
+    async def _broken_stream() -> AsyncGenerator[MagicMock]:
+        yield MagicMock(type="response.output_text.delta", delta="partial")
+        raise exception
+
+    mock_perplexity_client.responses.create = AsyncMock(return_value=_broken_stream())
+
+    result = await _converse(hass, "Hello")
+
+    assert result.response.response_type == intent.IntentResponseType.ERROR
+    assert result.response.speech["plain"]["speech"] == (
+        f"Error talking to Perplexity API for Perplexity: {error}"
     )
 
 

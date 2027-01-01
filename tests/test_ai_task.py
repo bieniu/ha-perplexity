@@ -1,10 +1,12 @@
 """Tests for the Perplexity AI Task entity."""
 
 from collections.abc import AsyncGenerator, Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx
 import probatio
 import pytest
 from homeassistant.components import ai_task, media_source
@@ -243,15 +245,26 @@ async def _failed_stream() -> AsyncGenerator[MagicMock]:
     yield failed
 
 
-async def _broken_stream() -> AsyncGenerator[MagicMock]:
-    """Yield a partial delta, then fail with an SDK error."""
+async def _broken_stream(error: Exception) -> AsyncGenerator[MagicMock]:
+    """Yield a partial delta, then fail with the given error."""
     yield MagicMock(type="response.output_text.delta", delta="partial")
-    raise PerplexityError("Connection lost")
+    raise error
 
 
 @pytest.mark.parametrize(
     ("stream_factory", "error"),
-    [(_failed_stream, "Something broke"), (_broken_stream, "Connection lost")],
+    [
+        (_failed_stream, "Something broke"),
+        (
+            partial(_broken_stream, PerplexityError("Connection lost")),
+            "Connection lost",
+        ),
+        (partial(_broken_stream, httpx.ReadTimeout("")), "ReadTimeout"),
+        (
+            partial(_broken_stream, httpx.RemoteProtocolError("Peer closed")),
+            "Peer closed",
+        ),
+    ],
 )
 async def test_ai_task_stream_error(
     hass: HomeAssistant,
