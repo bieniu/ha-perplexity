@@ -13,7 +13,6 @@ from .const import (
     INTEGRATION_HEADERS,
     LEGACY_MODEL_TO_PRESET,
     LOGGER,
-    MIN_MAX_TOKENS,
 )
 
 PLATFORMS = [Platform.AI_TASK, Platform.CONVERSATION, Platform.SENSOR]
@@ -35,11 +34,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PerplexityConfigEntry) -
     _ = await hass.async_add_executor_job(client.platform_headers)
 
     try:
-        await client.responses.create(
-            preset="fast",
-            input="hi",
-            max_output_tokens=MIN_MAX_TOKENS,
-        )
+        await client.models.list(timeout=10.0)
     except AuthenticationError as err:
         raise ConfigEntryAuthFailed(
             translation_domain=DOMAIN,

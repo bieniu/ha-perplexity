@@ -42,7 +42,6 @@ from .const import (
     DOMAIN,
     INTEGRATION_HEADERS,
     LOGGER,
-    MIN_MAX_TOKENS,
     PERPLEXITY_MODELS,
     REASONING_EFFORT_OPTIONS,
     RECOMMENDED_CHAT_MODEL,
@@ -96,11 +95,7 @@ class PerplexityConfigFlow(ConfigFlow, domain=DOMAIN):
                 http_client=get_async_client(self.hass),  # ty: ignore[invalid-argument-type]
                 default_headers=INTEGRATION_HEADERS,
             )
-            await client.responses.create(
-                preset="fast",
-                input="hi",
-                max_output_tokens=MIN_MAX_TOKENS,
-            )
+            await client.models.list(timeout=10.0)
         except AuthenticationError:
             errors["base"] = "invalid_auth"
         except PerplexityError as err:

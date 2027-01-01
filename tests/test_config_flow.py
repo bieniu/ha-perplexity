@@ -24,7 +24,6 @@ from custom_components.perplexity.const import (
     CONF_INCLUDE_HOME_LOCATION,
     CONF_REASONING_EFFORT,
     DOMAIN,
-    MIN_MAX_TOKENS,
     SUBENTRY_TYPE_AI_TASK,
     SUBENTRY_TYPE_AI_TASK_EVALUATE,
     SUBENTRY_TYPE_CONVERSATION,
@@ -123,11 +122,8 @@ async def test_flow_success(
     assert mock_perplexity_class.call_args.kwargs["default_headers"] == {
         "X-Pplx-Integration": "ha-perplexity"
     }
-    mock_perplexity_client.responses.create.assert_awaited_with(
-        preset="fast",
-        input="hi",
-        max_output_tokens=MIN_MAX_TOKENS,
-    )
+    mock_perplexity_client.models.list.assert_awaited_with(timeout=10.0)
+    mock_perplexity_client.responses.create.assert_not_awaited()
 
 
 @pytest.mark.parametrize(FLOW_PARAMS, FLOWS)
@@ -163,7 +159,7 @@ async def test_flow_errors(
 ) -> None:
     """Test user, reauth and reconfigure flows recover from API errors."""
     result = await start(hass, mock_config_entry)
-    mock_perplexity_client.responses.create.side_effect = side_effect
+    mock_perplexity_client.models.list.side_effect = side_effect
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
@@ -176,7 +172,7 @@ async def test_flow_errors(
     logger = f"custom_components.{DOMAIN}"
     assert [r.message for r in caplog.records if r.name == logger] == expected_logs
 
-    mock_perplexity_client.responses.create.side_effect = None
+    mock_perplexity_client.models.list.side_effect = None
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
@@ -185,6 +181,7 @@ async def test_flow_errors(
     await hass.async_block_till_done()
 
     _assert_flow_finished(hass, result, result_type, reason, entries_data)
+    mock_perplexity_client.responses.create.assert_not_awaited()
 
 
 RELOAD_FLOWS = [
@@ -202,12 +199,12 @@ async def test_flow_reloads_entry_after_failed_setup(
     reason: str,
 ) -> None:
     """Test reauth and reconfigure reload an entry whose setup failed."""
-    mock_perplexity_client.responses.create.side_effect = AuthenticationError(
+    mock_perplexity_client.models.list.side_effect = AuthenticationError(
         "Invalid API key", response=Mock(), body=None
     )
     assert not await hass.config_entries.async_setup(mock_config_entry.entry_id)
     assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
-    mock_perplexity_client.responses.create.side_effect = None
+    mock_perplexity_client.models.list.side_effect = None
 
     result = await start(hass, mock_config_entry)
     result = await hass.config_entries.flow.async_configure(
