@@ -13,7 +13,6 @@ CONF_INCLUDE_HOME_LOCATION = "include_home_location"
 CONF_REASONING_EFFORT = "reasoning_effort"
 
 RECOMMENDED_CHAT_MODEL = "fast"
-MIN_MAX_TOKENS = 16
 
 INTEGRATION_HEADERS = {"X-Pplx-Integration": "ha-perplexity"}
 

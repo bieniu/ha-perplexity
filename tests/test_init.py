@@ -14,7 +14,6 @@ from syrupy.assertion import SnapshotAssertion
 from custom_components.perplexity.const import (
     CONF_REASONING_EFFORT,
     DOMAIN,
-    MIN_MAX_TOKENS,
     SUBENTRY_TYPE_AI_TASK,
     SUBENTRY_TYPE_CONVERSATION,
 )
@@ -35,11 +34,8 @@ async def test_async_setup_entry_success(
     assert mock_perplexity_class.call_args.kwargs["default_headers"] == {
         "X-Pplx-Integration": "ha-perplexity"
     }
-    mock_perplexity_client.responses.create.assert_awaited_once_with(
-        preset="fast",
-        input="hi",
-        max_output_tokens=MIN_MAX_TOKENS,
-    )
+    mock_perplexity_client.models.list.assert_awaited_once_with(timeout=10.0)
+    mock_perplexity_client.responses.create.assert_not_awaited()
 
 
 async def test_async_setup_entry_auth_error(
@@ -48,7 +44,7 @@ async def test_async_setup_entry_auth_error(
     mock_perplexity_client: MagicMock,
 ) -> None:
     """Test setup entry with authentication error."""
-    mock_perplexity_client.responses.create.side_effect = AuthenticationError(
+    mock_perplexity_client.models.list.side_effect = AuthenticationError(
         "Invalid API key", response=Mock(), body=None
     )
 
@@ -64,9 +60,7 @@ async def test_async_setup_entry_connection_error(
     mock_perplexity_client: MagicMock,
 ) -> None:
     """Test setup entry with connection error."""
-    mock_perplexity_client.responses.create.side_effect = PerplexityError(
-        "Connection error"
-    )
+    mock_perplexity_client.models.list.side_effect = PerplexityError("Connection error")
 
     await hass.config_entries.async_setup(mock_config_entry.entry_id)
     await hass.async_block_till_done()

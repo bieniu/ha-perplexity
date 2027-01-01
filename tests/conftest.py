@@ -96,6 +96,8 @@ def mock_perplexity_client(mock_perplexity_class: MagicMock) -> MagicMock:
     """Mock the Perplexity client."""
     client = mock_perplexity_class.return_value
     client.platform_headers = MagicMock(return_value={})
+    client.models = MagicMock()
+    client.models.list = AsyncMock(return_value=MagicMock())
     client.responses = MagicMock()
     client.responses.create = AsyncMock(return_value=MagicMock())
     client.decisions = MagicMock()
